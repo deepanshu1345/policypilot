@@ -68,6 +68,13 @@ Two consequences are tested directly: a request that sets no groups reads
 nothing rather than everything, and the group setting does not survive onto the
 next transaction on a pooled connection.
 
+The gate that runs these in CI was itself verified, by disabling row-level
+security on the test database and confirming it fails: 8 of the 14 security
+tests failed and `scripts/check_leakage.py` exited 1, where with the policy in
+place all 14 pass and it exits 0. A security test that cannot fail is not
+evidence, so the gate also refuses a skipped test and refuses a run that
+collects fewer tests than expected.
+
 ## Retrieval
 
 The not-found threshold, swept over the 40 answerable questions and 5
