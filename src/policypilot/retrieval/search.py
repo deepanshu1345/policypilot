@@ -51,13 +51,41 @@ _VECTOR_SQL = text(
 # websearch_to_tsquery, not plainto_tsquery: it understands quoted phrases and
 # a leading minus, which is what someone typing into a search box expects, and
 # it never raises on punctuation the way to_tsquery does.
+#
+# Its terms are ANDed, though, and for a question that is wrong. "How quickly
+# are grievances acknowledged?" becomes 'quick' & 'grievanc' & 'acknowledg',
+# and the policy that answers it says "acknowledges reports within two working
+# days" without ever saying "quickly" — so every term but one matches and the
+# document is not returned at all. A question always carries words the document
+# does not use.
+#
+# So the conjunctions are relaxed to disjunctions, on the parsed tsquery rather
+# than on the user's text: websearch_to_tsquery still does the parsing, the
+# stemming and the escaping, and only the operators change. Phrase matches
+# (`<->`, from quoted text) are left alone, so "corporate travel desk" stays a
+# phrase. ts_rank_cd then does the discriminating: a chunk matching three of
+# the terms outranks one matching a single term, which is the behaviour the
+# AND was reaching for without the all-or-nothing.
+_RELAXED = "replace(websearch_to_tsquery('english', :query)::text, '&', '|')::tsquery"
+
+# A negated term (`-receipts` → `!'receipt'`) is the one case where relaxing
+# breaks meaning: `a | !b` matches nearly every row. A query containing one
+# keeps AND semantics, because there the user was explicit.
 _KEYWORD_SQL = text(
     f"""
+    WITH q AS (
+        SELECT CASE
+                 WHEN position('!' in websearch_to_tsquery('english', :query)::text) > 0
+                   THEN websearch_to_tsquery('english', :query)
+                 ELSE {_RELAXED}
+               END AS tsq
+    )
     SELECT {_COLUMNS},
-           ts_rank_cd(c.tsv, websearch_to_tsquery('english', :query)) AS rank
+           ts_rank_cd(c.tsv, q.tsq) AS rank
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
-    WHERE c.tsv @@ websearch_to_tsquery('english', :query)
+    CROSS JOIN q
+    WHERE c.tsv @@ q.tsq
     ORDER BY rank DESC, c.id
     LIMIT :limit
     """
@@ -158,3 +186,41 @@ async def hybrid_search(
         item.fused_score = score
         ordered.append(item)
     return ordered
+
+
+async def search(
+    session: AsyncSession,
+    query: str,
+    *,
+    mode: str = "rerank",
+    limit: int | None = None,
+    embedder: Embedder | None = None,
+    reranker=None,
+) -> list[Retrieved]:
+    """One entry point for all four modes, so the API and the eval agree.
+
+    `rerank` is the default and the full pipeline: retrieve both ways, fuse,
+    then score the fused candidates against the question and drop the ones
+    below the threshold. The other three modes exist to be measured against it;
+    a claim that reranking helps is only worth making if the same harness can
+    produce the numbers without it.
+    """
+    from policypilot.retrieval.rerank import rerank as rerank_candidates
+
+    if mode == "keyword":
+        return (await keyword_search(session, query, limit=limit))[: limit or settings.rerank_top_k]
+    if mode == "vector":
+        return await vector_search(
+            session, query, limit=limit or settings.rerank_top_k, embedder=embedder
+        )
+    if mode == "hybrid":
+        return await hybrid_search(
+            session, query, limit=limit or settings.rerank_top_k, embedder=embedder
+        )
+    if mode != "rerank":
+        raise ValueError(f"unknown mode {mode!r}; expected keyword, vector, hybrid or rerank")
+
+    candidates = await hybrid_search(session, query, limit=settings.fusion_top_k, embedder=embedder)
+    return rerank_candidates(
+        query, candidates, reranker=reranker, limit=limit or settings.rerank_top_k
+    )
