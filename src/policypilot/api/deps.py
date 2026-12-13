@@ -64,3 +64,18 @@ async def scoped_session(
 
 Groups = Annotated[list[str], Depends(current_groups)]
 Session = Annotated[AsyncSession, Depends(scoped_session)]
+
+
+def get_answerer():
+    """The configured answerer, as a dependency so it can be overridden.
+
+    A route that calls `build_answerer()` itself can only be tested by setting
+    an environment variable, which makes the test depend on the ambient
+    configuration of whatever machine runs it.
+    """
+    from policypilot.answer.generate import build_answerer
+
+    return build_answerer()
+
+
+Answerer = Annotated[object, Depends(get_answerer)]

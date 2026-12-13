@@ -16,7 +16,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from policypilot.api.deps import current_groups, scoped_session
+from policypilot.answer.generate import DemoAnswerer
+from policypilot.api.deps import current_groups, get_answerer, scoped_session
 from policypilot.api.main import create_app
 from policypilot.db.session import apply_groups
 from policypilot.ingest import HashingEmbedder, ingest_path, load_acl
@@ -96,6 +97,11 @@ async def api(owner_session, app_engine, tmp_path, monkeypatch):
             yield session
 
     app.dependency_overrides[scoped_session] = session_for_test
+
+    # Pinned rather than inherited from the environment: these tests assert on
+    # the citation contract, which must not change because a machine happens to
+    # have LLM_PROVIDER set to something else.
+    app.dependency_overrides[get_answerer] = DemoAnswerer
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

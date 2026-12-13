@@ -28,7 +28,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://policypilot_app:app@localhost:5432/policypilot
       # No model download in CI: the hashing backend is deterministic.
       EMBEDDING_BACKEND: hashing
-      LLM_PROVIDER: fake
+      LLM_PROVIDER: demo
 
     steps:
       - uses: actions/checkout@v4
@@ -53,4 +53,4 @@ jobs:
         run: uv run pytest -q
 
       - name: leakage must be zero
-        run: uv run pytest tests/integration -q -k leak
+        run: uv run python scripts/check_leakage.py

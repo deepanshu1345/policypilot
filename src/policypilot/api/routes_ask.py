@@ -14,7 +14,7 @@ import time
 from fastapi import APIRouter
 
 from policypilot.answer.generate import AnswerError, answer_question
-from policypilot.api.deps import Groups, Session
+from policypilot.api.deps import Answerer, Groups, Session
 from policypilot.api.schemas import AskRequest, AskResponse, Citation
 from policypilot.config import settings
 from policypilot.retrieval.search import search
@@ -23,13 +23,15 @@ router = APIRouter(tags=["ask"])
 
 
 @router.post("/ask", response_model=AskResponse)
-async def ask(request: AskRequest, session: Session, groups: Groups) -> AskResponse:
+async def ask(
+    request: AskRequest, session: Session, groups: Groups, answerer: Answerer
+) -> AskResponse:
     started = time.perf_counter()
 
     candidates = await search(session, request.question, mode="rerank", limit=settings.rerank_top_k)
 
     try:
-        result = await answer_question(request.question, candidates)
+        result = await answer_question(request.question, candidates, answerer=answerer)
     except AnswerError as error:
         # The provider is down. Say nothing rather than answer unsupported.
         from fastapi import HTTPException, status
