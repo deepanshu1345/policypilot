@@ -13,9 +13,10 @@ A test that proved anything through the owner connection would prove nothing.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from collections.abc import AsyncIterator
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 import pytest
 import pytest_asyncio
@@ -39,10 +40,13 @@ def _with_database(url: str, name: str) -> str:
 
 def database_url_for_tests(url: str) -> str:
     """Never the application database: these tests truncate tables."""
-    if override := os.environ.get("TEST_DATABASE_NAME"):
-        return _with_database(url, override)
-    name = urlsplit(url).path.lstrip("/") or "policypilot"
-    return url if name.endswith("_test") else _with_database(url, f"{name}_test")
+    name = unquote(urlsplit(url).path.lstrip("/")) or "policypilot"
+    test_name = os.environ.get("TEST_DATABASE_NAME") or f"{name}_test"
+    if test_name == name:
+        raise ValueError("Test database must differ from the application database")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", test_name):
+        raise ValueError("Test database name must be a safe PostgreSQL identifier")
+    return _with_database(url, test_name)
 
 
 def _async_owner_url() -> str:
