@@ -1,0 +1,13 @@
+defaults:
+  groups: [all]
+documents:
+  finance/salary-bands.md: [finance, leadership]
+  finance/budget-forecast.pdf: [leadership]
+  hr/grievance-procedure.md: [hr]
+  hr/offboarding.md: [hr, leadership]
+  security/incident-report-orion.md: [security]
+  security/retention.md: [security]
+  engineering/on-call.md: [engineering]
+  engineering/service-ownership.md: [engineering]
+  leadership/layoff-plan-draft.md: [leadership]
+  leadership/budget-planning.md: [leadership]

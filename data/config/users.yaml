@@ -1,0 +1,8 @@
+users:
+  alice: [all, engineering]
+  bob: [all, hr]
+  carol: [all, finance]
+  dave: [all, leadership, finance]
+  erin: [all]
+  lena: [all, leadership]
+  sam: [all, security]
