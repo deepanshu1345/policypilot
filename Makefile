@@ -1,5 +1,7 @@
 .PHONY: install up down migrate dev test lint fmt ingest eval demo models
 
+API_BASE_URL ?= http://127.0.0.1:8011
+
 install:
 	uv sync
 
@@ -16,13 +18,13 @@ migrate:
 	uv run alembic upgrade head
 
 dev:
-	uv run uvicorn policypilot.api.main:app --reload
+	uv run uvicorn policypilot.api.main:app --reload --port 8011
 
 ingest:
-	uv run python -m policypilot.ingest.cli data/docs --acl data/config/acl.yaml
+	uv run python scripts/ingest.py
 
 eval:
-	uv run python scripts/eval.py
+	uv run python scripts/eval.py --base-url $(API_BASE_URL)
 
 test:
 	uv run pytest -q

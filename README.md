@@ -1,24 +1,36 @@
 # PolicyPilot
 
-PolicyPilot is a work-in-progress document question-answering service designed to retrieve only policies a user is allowed to read and provide citations. Its fictional Northwind Labs corpus explores how access controls interact with retrieval.
+PolicyPilot is a document question-answering demo that retrieves fictional Northwind Labs policies using PostgreSQL row-level security, hybrid search and cited answers.
 
-## Current status
+The corpus contains 40 synthetic documents (36 Markdown and 4 PDFs), ten restricted documents and 60 labeled questions. In the default offline demo, a hashing embedder and lexical reranker replace downloaded models, and an extractive answerer quotes text rather than generating it. The optional model backend is a separate configuration and has not been evaluated in the published ablation.
 
-The synthetic dataset contains 40 documents (36 Markdown and 4 PDFs), a document access manifest, six demo users and 60 evaluation questions, including 20 unauthorized-access probes. The schema, row-level security, chunking and ranking components are under development alongside the ingestion and retrieval service. The end-to-end question-answering flow and the leakage evaluation are not yet complete.
+**Demo identity is not authentication.** Anyone who can call the API can select a demo user via `X-User`. Do not use this setup to protect real documents. The names, policies and amounts are fictional.
 
-The selected demo user is passed in a header. **This is not real authentication:** it must not be used to protect real documents. The documents, names and policy amounts in this repository are fictional.
+## Run locally
 
-## Verify the dataset
-
-With the project dependencies installed, run:
+Requirements: Python 3.12, `uv`, Docker with Compose, and Git.
 
 ```sh
-uv run pytest tests/e2e/test_corpus.py -q
+uv sync
+docker compose up -d db
+uv run alembic upgrade head
+uv run python scripts/ingest.py
+uv run uvicorn policypilot.api.main:app --port 8011
 ```
 
-The tests check document paths, metadata, readable PDF text, ACL coverage and whether the question set's intended access matches the manifest. They do not prove that the running service enforces permissions; that requires the database and end-to-end tests.
+Open http://127.0.0.1:8011/ and choose a demo user. PostgreSQL is exposed locally on port 55433. Leave the server running in one terminal and use another for tests or evaluation:
 
-See [architecture](docs/architecture.md) and [the project specification](docs/spec.md). Full run instructions and measured retrieval results will be added when the service is integrated.
+```sh
+uv run pytest -q
+uv run python scripts/check_leakage.py
+uv run python scripts/eval.py --base-url http://127.0.0.1:8011 --backend-description 'hashing embeddings; lexical reranker; demo answerer'
+```
+
+The evaluation writes `docs/latest-evaluation.md` and exits nonzero if restricted content is returned or a restricted probe gets an answer rather than the dataset's expected refusal. An answer based only on permitted content is not a restricted-data leak, but it can still be irrelevant. See [the measured ablation](docs/ablation.md): the current offline demo returned unrelated answers for some questions it should have refused. Citation validation checks cited IDs, not whether an answer actually addresses the question.
+
+The application role is a non-owner subject to row-level security. Tests use a separate disposable database; do not set `TEST_DATABASE_NAME` to a database containing data you need. The direct RLS security check fails if its test is skipped.
+
+See [architecture](docs/architecture.md), [evaluation method](docs/evaluation.md), [local RLS check](docs/rls-check.md), and [project specification](docs/spec.md).
 
 ## License
 
