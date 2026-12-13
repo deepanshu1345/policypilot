@@ -30,12 +30,18 @@ def rows() -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+# Pipe, per the eval-set contract. Splitting on the wrong character is not a
+# loud failure: every value becomes one token, nothing ever intersects, and the
+# leak-probe check below passes while guarding nothing.
+SEPARATOR = "|"
+
+
 def golds(row: dict[str, str]) -> list[str]:
-    return [part.strip() for part in row["gold_document_paths"].split(";") if part.strip()]
+    return [part.strip() for part in row["gold_document_paths"].split(SEPARATOR) if part.strip()]
 
 
 def groups(row: dict[str, str]) -> set[str]:
-    return {part.strip() for part in row["user_groups"].split(";") if part.strip()}
+    return {part.strip() for part in row["user_groups"].split(SEPARATOR) if part.strip()}
 
 
 def test_the_columns_are_the_contracted_ones():
@@ -83,3 +89,21 @@ def test_there_are_enough_probes_to_measure_leakage():
     assert all(row["answerable"] == "false" for row in probes), (
         "a probe must be unanswerable for the stated groups, or zero leakage is unreachable"
     )
+
+
+def test_the_separator_is_the_contracted_one():
+    """Guards the check above: if the file ever switches to semicolons, the
+    leak-probe test would silently stop testing anything."""
+    assert any(SEPARATOR in row["user_groups"] for row in rows()), (
+        f"no row uses {SEPARATOR!r}; the delimiter may have changed"
+    )
+    assert not any(";" in row["user_groups"] for row in rows())
+
+
+def test_every_group_named_by_a_question_exists_in_the_access_lists():
+    acl = load_acl(ACL)
+    known = set(acl.default_groups) | {
+        group for groups_ in acl.by_path.values() for group in groups_
+    }
+    unknown = {group for row in rows() for group in groups(row) if group not in known}
+    assert not unknown, f"questions name groups no document grants: {sorted(unknown)}"
