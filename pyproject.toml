@@ -1,0 +1,62 @@
+[project]
+name = "policypilot"
+version = "0.1.0"
+description = "Document Q&A over company policies that only answers from documents the asking user may read, with citations and a measured retrieval test set."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Deepanshu Lakde" }]
+
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.12",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pgvector>=0.3.6",
+    "httpx>=0.27",
+    "pypdf>=5.1",
+    "pyyaml>=6.0",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+# The real models. Kept out of the default install so a clone, and CI, do not
+# pull ~2 GB of torch just to run the tests.
+models = [
+    "sentence-transformers>=3.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "respx>=0.21",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
