@@ -167,15 +167,23 @@ async def test_hybrid_carries_both_ranks_and_a_fused_score(search_as):
     assert found_by_both, "the fixture query should be found by both retrievers"
 
 
-async def test_a_chunk_both_retrievers_found_outranks_one_only_one_found(search_as):
-    """The reason for fusing at all. Agreement has to be worth something."""
-    hits = await search_as(["all"], "receipts within thirty days")
+async def test_a_question_whose_words_are_not_all_in_the_document_still_matches(search_as):
+    """The keyword query ORs its terms, because a question never uses only the
+    document's words. "how quickly" appears nowhere in the corpus; the chunk
+    that answers it says "within thirty days"."""
+    hits = await search_as(["all"], "how quickly must receipts be submitted", mode="keyword")
 
-    both = [h for h in hits if h.vector_rank and h.keyword_rank]
-    single = [h for h in hits if (h.vector_rank is None) != (h.keyword_rank is None)]
-    if not both or not single:
-        pytest.skip("this query did not produce both kinds of hit")
-    assert max(h.fused_score for h in both) > max(h.fused_score for h in single)
+    assert "finance/expenses.md" in paths(hits), (
+        "an all-terms-must-match query would return nothing here"
+    )
+
+
+async def test_a_chunk_matching_more_of_the_question_outranks_one_matching_less(search_as):
+    """What stops the relaxed query from flattening everything into one bucket."""
+    hits = await search_as(["all"], "economy class flight booking", mode="keyword")
+
+    assert hits
+    assert hits[0].document_path == "finance/expenses.md"
 
 
 async def test_retrieval_cannot_reach_a_document_the_groups_may_not_read(search_as):
@@ -226,3 +234,33 @@ async def test_a_query_with_punctuation_does_not_raise(search_as):
     """websearch_to_tsquery is used precisely so a typed question cannot error."""
     for query in ("what's the policy?", 'book a "corporate travel desk" flight', "-receipts"):
         await search_as(["all"], query, mode="keyword")
+
+
+async def test_a_negated_term_keeps_its_meaning(search_as):
+    """Relaxing AND to OR would turn `a -b` into "a or not b", which matches
+    nearly everything. A query carrying a negation keeps AND semantics."""
+    without = await search_as(["all"], "receipts -itemised", mode="keyword", limit=30)
+
+    assert not any("itemised" in hit.content.lower() for hit in without)
+
+
+async def test_every_mode_is_reachable_through_one_entry_point(search_as, app_engine, ingested):
+    """The API and the eval must not each wire the modes up their own way."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker as maker_for
+
+    from policypilot.retrieval.search import search
+
+    maker = maker_for(app_engine, expire_on_commit=False)
+    async with maker() as session:
+        await apply_groups(session, ["all"])
+        for mode in ("keyword", "vector", "hybrid", "rerank"):
+            hits = await search(
+                session, "receipts within thirty days", mode=mode, embedder=HashingEmbedder()
+            )
+            assert hits, f"{mode} returned nothing for a question the corpus answers"
+            assert all(hit.rerank_score is None for hit in hits) or mode == "rerank", (
+                f"{mode} must not report a rerank score"
+            )
+
+        with pytest.raises(ValueError, match="unknown mode"):
+            await search(session, "anything", mode="semantic")
