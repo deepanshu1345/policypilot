@@ -45,6 +45,16 @@ class Settings(BaseSettings):
         return path if path.is_absolute() else PROJECT_ROOT / path
 
     @property
+    def owner_async_database_url(self) -> str:
+        """The owner role over the async driver, for ingestion.
+
+        Ingestion writes, and the application role is read-only by design, so
+        it cannot use `database_url`. Derived from the one owner URL rather
+        than configured separately: two settings for one credential drift.
+        """
+        return self.sync_database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+    @property
     def docs_path(self) -> Path:
         return self.resolve(self.docs_dir)
 
