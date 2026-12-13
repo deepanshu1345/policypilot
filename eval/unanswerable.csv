@@ -1,0 +1,7 @@
+id,question,user_groups
+u001,What is the maintenance schedule for the company submarine?,all
+u002,How many vacation days are awarded to employees on Mars?,all
+u003,What is the reimbursement limit for a private yacht?,all|finance
+u004,What is the company policy for caring for office penguins?,all|hr
+u005,How often should the nuclear reactor be inspected?,all|engineering
+u006,What is the procedure for launching a weather satellite?,all|security
