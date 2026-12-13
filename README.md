@@ -1,29 +1,24 @@
 # PolicyPilot
 
-Question answering over company policy documents that only answers from
-documents the asking user is allowed to read, with citations and a measured
-retrieval test set.
+PolicyPilot is a work-in-progress document question-answering service designed to retrieve only policies a user is allowed to read and provide citations. Its fictional Northwind Labs corpus explores how access controls interact with retrieval.
 
-> Status: in progress. Real run instructions, the architecture diagram and
-> measured results land with the documentation task.
+## Current status
 
-## Why
+The synthetic dataset contains 40 documents (36 Markdown and 4 PDFs), a document access manifest, six demo users and 60 evaluation questions, including 20 unauthorized-access probes. The schema, row-level security, chunking and ranking components are under development alongside the ingestion and retrieval service. The end-to-end question-answering flow and the leakage evaluation are not yet complete.
 
-A plain RAG bot over internal documents makes one problem worse: it will quote
-a restricted document — salary bands, a layoff plan, an incident report — to
-anyone who asks. PolicyPilot pushes the permission check into the database
-query, so a chunk the user may not read is never retrieved and can never reach
-the model.
+The selected demo user is passed in a header. **This is not real authentication:** it must not be used to protect real documents. The documents, names and policy amounts in this repository are fictional.
 
-The dataset in `data/docs` is **synthetic**: a fictional company written for
-this project. No real policies.
+## Verify the dataset
 
-## Stack
+With the project dependencies installed, run:
 
-Python 3.12, FastAPI, PostgreSQL 16 with pgvector, hybrid retrieval (pgvector
-HNSW + Postgres full-text, merged with Reciprocal Rank Fusion) and a
-cross-encoder reranker. Permissions are enforced with Postgres row-level
-security. Tests run with no model download and no API keys.
+```sh
+uv run pytest tests/e2e/test_corpus.py -q
+```
+
+The tests check document paths, metadata, readable PDF text, ACL coverage and whether the question set's intended access matches the manifest. They do not prove that the running service enforces permissions; that requires the database and end-to-end tests.
+
+See [architecture](docs/architecture.md) and [the project specification](docs/spec.md). Full run instructions and measured retrieval results will be added when the service is integrated.
 
 ## License
 
