@@ -18,6 +18,9 @@ class Settings(BaseSettings):
 
     embedding_backend: str = "hashing"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # 'lexical' needs no download and is the default so that a fresh clone and
+    # CI can run the whole pipeline; 'cross-encoder' is the real reranker.
+    reranker_backend: str = "lexical"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     model_cache_dir: Path = Path(".models")
     embedding_dimensions: int = 384
