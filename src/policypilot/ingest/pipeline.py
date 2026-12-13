@@ -106,15 +106,25 @@ async def _write_chunks(
     await session.flush()
 
     # One statement for the whole document; Postgres owns the analyser.
+    #
+    # The document title goes into every chunk's vector, not just the first.
+    # People search by the name of the policy ("parental leave policy"), and a
+    # chunk three screens into that document is often the one that answers
+    # them, but it does not repeat the title in its own text. Without this,
+    # the only chunk findable by name is the one that happens to contain the
+    # heading. Weight 'A' marks it as title text, so a body match still wins
+    # over a document that merely has the words in its name.
     await session.execute(
         text(
             """
-            UPDATE chunks
-               SET tsv = to_tsvector('english', coalesce(heading, '') || ' ' || content)
-             WHERE document_id = :document_id
+            UPDATE chunks AS c
+               SET tsv = setweight(to_tsvector('english', :title), 'A')
+                      || setweight(to_tsvector('english', coalesce(c.heading, '')), 'B')
+                      || setweight(to_tsvector('english', c.content), 'C')
+             WHERE c.document_id = :document_id
             """
         ),
-        {"document_id": document.id},
+        {"document_id": document.id, "title": document.title or ""},
     )
     return len(chunks)
 
