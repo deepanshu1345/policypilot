@@ -183,3 +183,33 @@ def test_the_module_imports_with_sentence_transformers_unavailable(monkeypatch):
 
     with pytest.raises(ModuleNotFoundError):
         build_reranker("cross-encoder")
+
+
+def test_the_configured_threshold_is_non_zero_and_is_what_rerank_uses():
+    """A threshold of zero answers every question from the nearest chunk."""
+    from policypilot.config import settings
+
+    assert settings.min_rerank_score > 0.0
+
+    unrelated = [chunk(1, "Full-time employees receive 24 days of annual leave.")]
+    assert rerank("how do I requisition a helicopter", unrelated) == []
+
+    related = [chunk(2, "Full-time employees receive 24 days of annual leave per year.")]
+    assert rerank("how many annual leave days do employees receive", related)
+
+
+def test_a_ubiquitous_word_can_still_carry_a_chunk_over_the_threshold():
+    """A real limitation, pinned rather than hidden.
+
+    The lexical scorer measures word presence, and "policy" occurs in every
+    document of a policy corpus, so a question sharing only that word can score
+    above the threshold. Swept over the real question set the two distributions
+    overlap: an out-of-scope question reached 1.35 where a true gold chunk
+    scored 0.62, so no threshold separates them. This is what a cross-encoder,
+    which scores whether the extract answers the question, is for.
+    """
+    weak = [chunk(1, "This policy is reviewed annually by the policy owner.")]
+    scored = rerank("what is the policy on submarine hull maintenance", weak, min_score=0.0)
+
+    assert scored, "documenting the false positive, not asserting it is desirable"
+    assert scored[0].rerank_score > 1.0

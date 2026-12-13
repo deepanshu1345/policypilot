@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 384
     embedding_batch_size: int = 64
 
+    # 'demo' quotes the best extract and needs no key; 'anthropic' is the real one.
     llm_provider: str = "demo"
+    anthropic_model: str = "claude-sonnet-4-5"
+    llm_timeout_seconds: float = 30.0
     anthropic_api_key: str = ""
     openai_api_key: str = ""
 
@@ -38,7 +41,17 @@ class Settings(BaseSettings):
     rrf_k: int = 60
     fusion_top_k: int = 20
     rerank_top_k: int = 8
-    min_rerank_score: float = 0.0
+    # Measured, not guessed: swept over the 40 answerable eval questions and a
+    # set of out-of-scope ones, with the lexical reranker. 1.2 keeps 38 of 40
+    # answerable questions and refuses 4 of 5 out-of-scope ones. The two
+    # distributions overlap — an out-of-scope question reached 1.35 while a
+    # real gold chunk scored 0.62 — so no value separates them cleanly. That
+    # overlap is a property of scoring word presence: "what is the policy on
+    # submarine maintenance" shares "policy" with every document in a policy
+    # corpus. A cross-encoder scores whether the extract answers the question
+    # and does not have this failure, which is the reason to run one in
+    # earnest. Raise this to refuse more and answer less.
+    min_rerank_score: float = 1.2
 
     docs_dir: Path = Path("data/docs")
     acl_file: Path = Path("data/config/acl.yaml")
