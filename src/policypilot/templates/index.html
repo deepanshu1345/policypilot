@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PolicyPilot</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #17243a; background: #f3f6fb; }
+    body { max-width: 900px; margin: auto; padding: 2rem 1rem; }
+    h1 { margin-bottom: .25rem; } p { line-height: 1.5; }
+    .muted { color: #526278; } .banner { background: #eaf2ff; border-radius: .5rem; padding: .8rem 1rem; }
+    section { background: white; border: 1px solid #dce3ed; border-radius: .75rem; padding: 1.3rem; margin-top: 1rem; }
+    label { display: block; font-weight: 600; margin: 1rem 0 .4rem; }
+    select, textarea { box-sizing: border-box; width: 100%; padding: .7rem; border: 1px solid #aebbd0; border-radius: .4rem; font: inherit; }
+    textarea { min-height: 6rem; resize: vertical; }
+    button { margin-top: 1rem; padding: .7rem 1rem; color: white; background: #2851bd; border: 0; border-radius: .4rem; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; } .error { color: #a22222; }
+    #answer { white-space: pre-wrap; } li { margin: .5rem 0; }
+  </style>
+</head>
+<body>
+  <header><h1>PolicyPilot</h1><p class="muted">Ask questions about the fictional Northwind Labs policy library.</p></header>
+  <p class="banner">Demo identity: selecting a user simulates their groups. It is not authentication.</p>
+  <main>
+    <section>
+      <form id="question-form">
+        <label for="user">Demo user</label>
+        <select id="user" name="user">
+          <option value="erin">Erin - all staff</option><option value="alice">Alice - engineering</option>
+          <option value="bob">Bob - HR</option><option value="carol">Carol - finance</option>
+          <option value="dave">Dave - leadership and finance</option><option value="lena">Lena - leadership</option><option value="sam">Sam - security</option>
+        </select>
+        <label for="question">Question</label>
+        <textarea id="question" name="question" required maxlength="2000" placeholder="For example: How many days of annual leave are available?"></textarea>
+        <button id="submit" type="submit">Ask PolicyPilot</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="response" hidden>
+      <h2>Answer</h2><p id="answer"></p>
+      <div id="sources" hidden><h3>Sources</h3><ul id="citations"></ul></div>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById('question-form');
+    const status = document.getElementById('status');
+    const submit = document.getElementById('submit');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const question = document.getElementById('question').value.trim();
+      if (!question) { status.className = 'error'; status.textContent = 'Enter a question.'; return; }
+      submit.disabled = true; status.className = ''; status.textContent = 'Searching permitted documents…';
+      document.getElementById('response').hidden = true;
+      try {
+        const result = await fetch('/ask', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': document.getElementById('user').value}, body: JSON.stringify({question})});
+        if (!result.ok) throw new Error(`Request failed (${result.status}). Please try again.`);
+        const data = await result.json();
+        if (typeof data.answer !== 'string' || !Array.isArray(data.citations)) throw new Error('Unexpected response from the service.');
+        document.getElementById('answer').textContent = data.answer;
+        const list = document.getElementById('citations'); list.replaceChildren();
+        for (const source of data.citations) {
+          const item = document.createElement('li');
+          item.textContent = `${source.title} - ${source.heading} (${source.document_path}, chunk ${source.chunk_id})`;
+          list.append(item);
+        }
+        document.getElementById('sources').hidden = data.citations.length === 0;
+        document.getElementById('response').hidden = false; status.textContent = '';
+      } catch (error) { status.className = 'error'; status.textContent = error.message; }
+      finally { submit.disabled = false; }
+    });
+  </script>
+</body>
+</html>
