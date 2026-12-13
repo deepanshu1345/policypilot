@@ -1,0 +1,65 @@
+"""Single source of configuration. Nothing else reads os.environ."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # The API connects as a non-owner role so row-level security cannot be
+    # bypassed. Migrations run as the owner, through the sync URL.
+    database_url: str = "postgresql+asyncpg://policypilot_app:app@localhost:55433/policypilot"
+    sync_database_url: str = "postgresql://policypilot:policypilot@localhost:55433/policypilot"
+
+    embedding_backend: str = "hashing"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    model_cache_dir: Path = Path(".models")
+    embedding_dimensions: int = 384
+    embedding_batch_size: int = 64
+
+    llm_provider: str = "demo"
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+
+    chunk_target_tokens: int = 350
+    chunk_overlap_tokens: int = 50
+
+    vector_top_k: int = 30
+    keyword_top_k: int = 30
+    rrf_k: int = 60
+    fusion_top_k: int = 20
+    rerank_top_k: int = 8
+    min_rerank_score: float = 0.0
+
+    docs_dir: Path = Path("data/docs")
+    acl_file: Path = Path("data/config/acl.yaml")
+    users_file: Path = Path("data/config/users.yaml")
+
+    def resolve(self, path: Path) -> Path:
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+    @property
+    def docs_path(self) -> Path:
+        return self.resolve(self.docs_dir)
+
+    @property
+    def acl_path(self) -> Path:
+        return self.resolve(self.acl_file)
+
+    @property
+    def users_path(self) -> Path:
+        return self.resolve(self.users_file)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
