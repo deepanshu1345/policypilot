@@ -41,17 +41,28 @@ class Settings(BaseSettings):
     rrf_k: int = 60
     fusion_top_k: int = 20
     rerank_top_k: int = 8
-    # Measured, not guessed: swept over the 40 answerable eval questions and a
-    # set of out-of-scope ones, with the lexical reranker. 1.2 keeps 38 of 40
-    # answerable questions and refuses 4 of 5 out-of-scope ones. The two
-    # distributions overlap — an out-of-scope question reached 1.35 while a
-    # real gold chunk scored 0.62 — so no value separates them cleanly. That
-    # overlap is a property of scoring word presence: "what is the policy on
-    # submarine maintenance" shares "policy" with every document in a policy
-    # corpus. A cross-encoder scores whether the extract answers the question
-    # and does not have this failure, which is the reason to run one in
-    # earnest. Raise this to refuse more and answer less.
+    # Measured over the 40 answerable eval questions and a set of out-of-scope
+    # and unauthorized-probe ones, with the lexical reranker. On its own this
+    # floor let through matches on a single ubiquitous word like "policy",
+    # which recurs in every document of a policy corpus; min_coverage below
+    # closes that gap. See docs/results.md for the measured refusal numbers
+    # with both gates active. A cross-encoder does not have this failure —
+    # it scores whether the extract answers the question, not word
+    # recurrence — which is the reason to run one in earnest.
     min_rerank_score: float = 1.2
+
+    # Second gate, lexical backend only: raw coverage of the question's unique
+    # terms, independent of the length-damped composite score above. A word
+    # like "policy" or "procedure" recurring across the whole corpus inflates
+    # the composite score for anything; it cannot inflate coverage past what
+    # the chunk actually shares with the question. Swept directly against
+    # retrieval (not the composite score) over all 20 leak probes, 6
+    # out-of-scope questions and 40 answerable ones: 0.55 is the lowest value
+    # that refuses every leak probe and every out-of-scope question (20/20,
+    # 6/6) while keeping 29/40 answerable ones; 0.45 keeps more answerable
+    # (34/40) but misses 5 leak probes, which is the wrong side of this
+    # tradeoff for an access-control demo. Measured in docs/results.md.
+    min_coverage: float = 0.55
 
     docs_dir: Path = Path("data/docs")
     acl_file: Path = Path("data/config/acl.yaml")

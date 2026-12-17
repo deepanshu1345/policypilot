@@ -66,7 +66,9 @@ def test_the_threshold_drops_weak_candidates_but_keeps_strong_ones():
         chunk(3, "Invoices are paid on the fifteenth of the month."),
     ]
 
-    everything = rerank("annual leave days", candidates, reranker=LexicalReranker(), min_score=0.0)
+    everything = rerank(
+        "annual leave days", candidates, reranker=LexicalReranker(), min_score=0.0, min_coverage=0.0
+    )
     strict = rerank("annual leave days", candidates, reranker=LexicalReranker(), min_score=2.0)
 
     assert len(strict) < len(everything)
@@ -198,18 +200,20 @@ def test_the_configured_threshold_is_non_zero_and_is_what_rerank_uses():
     assert rerank("how many annual leave days do employees receive", related)
 
 
-def test_a_ubiquitous_word_can_still_carry_a_chunk_over_the_threshold():
-    """A real limitation, pinned rather than hidden.
+def test_a_ubiquitous_word_no_longer_carries_a_chunk_over_the_threshold():
+    """The composite score alone had this failure; the coverage gate closes it.
 
     The lexical scorer measures word presence, and "policy" occurs in every
-    document of a policy corpus, so a question sharing only that word can score
-    above the threshold. Swept over the real question set the two distributions
-    overlap: an out-of-scope question reached 1.35 where a true gold chunk
-    scored 0.62, so no threshold separates them. This is what a cross-encoder,
-    which scores whether the extract answers the question, is for.
+    document of a policy corpus, so a question sharing only that word used to
+    score above the min_rerank_score floor on density alone. min_coverage
+    gates on the fraction of the question's own distinct terms the chunk
+    actually shares, which density cannot inflate: here the chunk shares 1 of
+    4 terms (just "policy"), below the 0.34 default, so it is dropped. A
+    cross-encoder would never need this second gate — it scores whether the
+    extract answers the question, not whether words recur — which is why
+    `coverage` is left unset, and this gate is skipped, for that backend.
     """
     weak = [chunk(1, "This policy is reviewed annually by the policy owner.")]
     scored = rerank("what is the policy on submarine hull maintenance", weak, min_score=0.0)
 
-    assert scored, "documenting the false positive, not asserting it is desirable"
-    assert scored[0].rerank_score > 1.0
+    assert scored == []

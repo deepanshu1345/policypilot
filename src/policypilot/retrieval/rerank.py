@@ -97,10 +97,12 @@ class LexicalReranker:
             present = _terms(haystack)
             if not present:
                 scores.append(0.0)
+                candidate.coverage = 0.0
                 continue
 
             found = unique_wanted & set(present)
             coverage = len(found) / len(unique_wanted)
+            candidate.coverage = coverage
 
             # Density, damped: a 40-word chunk containing three of the terms is
             # a better answer than a 400-word one containing the same three,
@@ -152,6 +154,7 @@ def rerank(
     reranker: Reranker | None = None,
     limit: int | None = None,
     min_score: float | None = None,
+    min_coverage: float | None = None,
 ) -> list[Retrieved]:
     """Score, filter by threshold, and return the best `limit`, best first.
 
@@ -160,6 +163,14 @@ def rerank(
     k nearest neighbours however far away they are, so without a floor here,
     a question the corpus does not cover still arrives at the model with
     confident-looking context attached.
+
+    The lexical backend adds a second, independent gate: raw term coverage.
+    The composite score above is length-damped, so a long chunk repeating a
+    word like "policy" that appears in every document can clear the floor on
+    density alone. Coverage cannot be inflated that way — it is only the
+    fraction of the question's own distinct terms the chunk actually shares —
+    so it catches the over-eager matches the composite score lets through. The
+    cross-encoder leaves `coverage` unset and is not gated by it.
     """
     if not candidates:
         return []
@@ -167,12 +178,18 @@ def rerank(
     reranker = reranker or build_reranker()
     limit = limit or settings.rerank_top_k
     floor = settings.min_rerank_score if min_score is None else min_score
+    coverage_floor = settings.min_coverage if min_coverage is None else min_coverage
 
     scores = reranker.score(query, candidates)
     for candidate, score in zip(candidates, scores, strict=True):
         candidate.rerank_score = score
 
-    kept = [candidate for candidate in candidates if candidate.rerank_score > floor]
+    kept = [
+        candidate
+        for candidate in candidates
+        if candidate.rerank_score > floor
+        and (candidate.coverage is None or candidate.coverage >= coverage_floor)
+    ]
     # Ties break on the fused order, which is already deterministic, so the
     # same question gives the same answer twice.
     kept.sort(key=lambda candidate: -candidate.rerank_score)

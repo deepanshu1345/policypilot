@@ -24,6 +24,7 @@ class Retrieved:
     keyword_rank: int | None = None
     fused_score: float | None = None
     rerank_score: float | None = None
+    coverage: float | None = None
 
     @property
     def citation(self) -> str:
