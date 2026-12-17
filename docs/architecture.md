@@ -1,6 +1,6 @@
 # Architecture
 
-The diagram is the target design. The corpus, access lists, question set, chunker, database schema and row-level security have been started; retrieval, answering and the end-to-end flow remain under development.
+The diagram describes the current pipeline. The default demo uses a hashing embedder, a lexical reranker and an extractive answerer; local model backends are optional. The demo is not a substitute for authenticated, production-ready access control.
 
 ```mermaid
 flowchart LR
