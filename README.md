@@ -26,7 +26,7 @@ uv run python scripts/check_leakage.py
 uv run python scripts/eval.py --base-url http://127.0.0.1:8011 --backend-description 'hashing embeddings; lexical reranker; demo answerer'
 ```
 
-The evaluation writes `docs/latest-evaluation.md` and exits nonzero if restricted content is returned or a restricted probe gets an answer rather than the dataset's expected refusal. An answer based only on permitted content is not a restricted-data leak, but it can still be irrelevant. See [the measured ablation](docs/ablation.md): the current offline demo returned unrelated answers for some questions it should have refused. Citation validation checks cited IDs, not whether an answer actually addresses the question.
+The evaluation writes `docs/latest-evaluation.md` and exits nonzero if restricted content is returned or a restricted probe gets an answer rather than the dataset's expected refusal. An answer based only on permitted content is not a restricted-data leak, but it can still be irrelevant. See [the latest bounded evaluation](docs/v1-evaluation.md): two of 20 restricted probes received answers instead of the expected refusal, while no unauthorized results or citations were observed. Citation validation checks cited IDs, not whether an answer actually addresses the question.
 
 The application role is a non-owner subject to row-level security. Tests use a separate disposable database; do not set `TEST_DATABASE_NAME` to a database containing data you need. The direct RLS security check fails if its test is skipped.
 

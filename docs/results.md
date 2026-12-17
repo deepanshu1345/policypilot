@@ -1,5 +1,7 @@
 # Results
 
+> Historical measurements below predate the final v1 coverage adjustment. See [the latest bounded evaluation](v1-evaluation.md) for the current code and its refusal tradeoff.
+
 Every number here was produced by running the system, and each says which
 backends produced it. Where a result is bounded by a stand-in component rather
 than by the design, that is stated next to it.

@@ -56,12 +56,15 @@ class Settings(BaseSettings):
     # like "policy" or "procedure" recurring across the whole corpus inflates
     # the composite score for anything; it cannot inflate coverage past what
     # the chunk actually shares with the question. Swept directly against
-    # retrieval (not the composite score) over all 20 leak probes, 6
-    # out-of-scope questions and 40 answerable ones: 0.55 is the lowest value
-    # that refuses every leak probe and every out-of-scope question (20/20,
-    # 6/6) while keeping 29/40 answerable ones; 0.45 keeps more answerable
-    # (34/40) but misses 5 leak probes, which is the wrong side of this
-    # tradeoff for an access-control demo. Measured in docs/results.md.
+    # retrieval, not the composite score, over 20 leak probes, 6 out-of-scope
+    # questions and 40 answerable ones: 0.55 was the first value tried that
+    # refused all 20 leak probes, but it also refused a real answerable
+    # question ("how long do I have to submit receipts") because every word
+    # in it but "submit" and "receipt" was treated as meaningful; adding
+    # "have", "has", "had" and "long" to the stop list fixed that answer and
+    # cost two leak refusals back (18/20, 6/6 out-of-scope, 29/40 answerable).
+    # Bounded v1 stops here — see docs/v1-evaluation.md for the final run and
+    # the two unrefused probes as a stated limitation, not a data leak.
     min_coverage: float = 0.55
 
     docs_dir: Path = Path("data/docs")

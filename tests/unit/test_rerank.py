@@ -208,7 +208,7 @@ def test_a_ubiquitous_word_no_longer_carries_a_chunk_over_the_threshold():
     score above the min_rerank_score floor on density alone. min_coverage
     gates on the fraction of the question's own distinct terms the chunk
     actually shares, which density cannot inflate: here the chunk shares 1 of
-    4 terms (just "policy"), below the 0.34 default, so it is dropped. A
+    4 terms (just "policy"), below the 0.55 default, so it is dropped. A
     cross-encoder would never need this second gate — it scores whether the
     extract answers the question, not whether words recur — which is why
     `coverage` is left unset, and this gate is skipped, for that backend.
@@ -217,3 +217,22 @@ def test_a_ubiquitous_word_no_longer_carries_a_chunk_over_the_threshold():
     scored = rerank("what is the policy on submarine hull maintenance", weak, min_score=0.0)
 
     assert scored == []
+
+
+def test_coverage_is_not_diluted_by_filler_words_the_question_cannot_do_without():
+    """A regression caught by CI, not by the unit suite that added the gate.
+
+    "How long do I have to submit receipts?" shares only "submit" and
+    "receipt" with a real gold chunk after stemming — everything else is
+    "how", "long", "do", "i", "have", "to". Before "have", "has", "had" and
+    "long" joined the stop list, those counted as part of the question's own
+    distinct terms, so even a chunk that answers the question outright only
+    covered 2 of 6 of them (0.33), below the 0.55 default — a real answerable
+    question refused as if it were out of scope. They are filler here only
+    because the stop list is deliberately short (see its own comment): this
+    is the cost of that choice showing up, not a reason to make the list long.
+    """
+    gold = [chunk(1, "Submit expense receipts within 30 days of the purchase date.")]
+    scored = rerank("how long do I have to submit receipts", gold, min_score=0.0)
+
+    assert scored, "a real answer must not be refused for sharing only filler words"

@@ -34,8 +34,13 @@ _WORD = re.compile(r"[a-z0-9]+")
 _STOP = frozenset(
     """a an the and or of to in for on at by is are was were be been it its
     this that these those with from as i you we they what which who how do
-    does did can could should would will shall there their our your my me""".split()
+    does did can could should would will shall there their our your my me
+    have has had long""".split()
 )
+# "have", "has", "had" and "long" were added after min_coverage (see
+# config.py) started refusing "how long do I have to submit receipts" as
+# out-of-scope: those four words were counted as part of the question's own
+# terms, so a chunk answering it fully still covered under half of them.
 
 
 # Crude suffix stripping, deliberately. Postgres does real Snowball stemming on
