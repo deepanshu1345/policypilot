@@ -68,6 +68,11 @@
       } catch (error) { status.className = 'error'; status.textContent = error.message; }
       finally { submit.disabled = false; }
     });
+    // A link such as /?user=carol&q=... fills in the form and asks the question.
+    const params = new URLSearchParams(location.search);
+    const userSelect = document.getElementById('user');
+    if ([...userSelect.options].some((option) => option.value === params.get('user'))) userSelect.value = params.get('user');
+    if (params.get('q')) { document.getElementById('question').value = params.get('q'); form.requestSubmit(); }
   </script>
 </body>
 </html>
